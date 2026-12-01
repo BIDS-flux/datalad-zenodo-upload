@@ -82,9 +82,28 @@ def get_dataset(
     return ds
 
 
+def workspace_metadata_path() -> Optional[pathlib.Path]:
+    """Metadata file requested through the `metadata_file` action input.
+
+    GitHub passes Docker-action inputs as INPUT_<NAME> environment variables and
+    mounts the job workspace at $GITHUB_WORKSPACE. Returns None when the input is
+    unset, in which case the metadata is read from the released dataset.
+    """
+    ws_file = os.environ.get("INPUT_METADATA_FILE", "").strip()
+    if not ws_file:
+        return None
+    return pathlib.Path(os.environ.get("GITHUB_WORKSPACE", ".")) / ws_file
+
+
+def resolve_metadata_path(
+    ds_path: pathlib.Path, metadata_filename: str
+) -> pathlib.Path:
+    return workspace_metadata_path() or (ds_path / metadata_filename)
+
+
 def datalad_zenodo_upload(
     ds: dlad.Dataset,
-    metadata_filename: str,
+    metadata_path: pathlib.Path,
     archive_name: str,
     archive_format: str,
 #    zenodo_api_token: str,
@@ -94,7 +113,7 @@ def datalad_zenodo_upload(
         archive_bname = os.path.join(tmp_dir, archive_name)
         archive_path = shutil.make_archive(archive_bname, archive_format, str(ds.pathobj.parent), ds.pathobj.parts[-1])
         logging.info("archive created")
-        with open(ds.pathobj / metadata_filename) as fd:
+        with open(metadata_path) as fd:
             meta_json = fd.read()
         metadata = Metadata.model_validate_json(meta_json)
         res = ensure_zenodo(
@@ -121,13 +140,17 @@ def setup_git(
 if __name__ == "__main__":
     args = parse_args()
     setup_git()
+    ws_metadata = workspace_metadata_path()
+    if ws_metadata is not None and not ws_metadata.is_file():
+        # fail before the (potentially long) recursive clone
+        sys.exit(f"metadata_file not found in workspace: {ws_metadata}")
     ds = get_dataset(
         top_dir_name=args.archive_name,
         recursion_limit=args.recursion_limit,
         additional_subdatasets=args.additional_subdatasets)
     doi, zenodo_url, archive_url = datalad_zenodo_upload(
         ds,
-        args.metadata_filename,
+        resolve_metadata_path(ds.pathobj, args.metadata_filename),
         args.archive_name,
         sandbox=args.sandbox,
         archive_format=args.archive_format,
