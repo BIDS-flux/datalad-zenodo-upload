@@ -61,6 +61,7 @@ No `actions/checkout` step is needed: the action clones the repository itself.
 | `zenodo_token` | yes | – | Zenodo API token used to authenticate. |
 | `recursion_limit` | no | `0` | Depth of sub-datasets to install recursively (`0` = only the top-level dataset). |
 | `additional_subdatasets` | no | – | Space-separated list of sub-dataset paths to include even if they are beyond `recursion_limit`. |
+| `metadata_file` | no | – | Path to the Zenodo metadata JSON, relative to `$GITHUB_WORKSPACE`. Use it when an earlier step generates the metadata (this requires `actions/checkout` or similar). If empty, `.zenodo.json` is read from the root of the released dataset. |
 | `archive_format` | no | `gztar` | Archive format, as accepted by [`shutil.make_archive`](https://docs.python.org/3/library/shutil.html#shutil.make_archive): `tar`, `gztar`, `bztar`, `xztar`, `zstdtar`. Some formats may not preserve symlinks. |
 | `sandbox` | no | `false` | Set to `true` to upload to the [Zenodo sandbox](https://sandbox.zenodo.org) instead of production. Use it to test your setup first. |
 
